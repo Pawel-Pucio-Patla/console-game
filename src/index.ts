@@ -1,4 +1,4 @@
-//import * as speechesData from './speeches.json';
+import speechesData from "./speeches.js";
 
 let playerX: number = 2;
 let playerY: number = 2;
@@ -118,11 +118,11 @@ function render(){
 	console.log(game);
 
 	if (isWin){
-		//console.log(speechesData.win);
-		//console.log(speechesData.restart);
+		console.log(speechesData.win);
+		console.log(speechesData.restart);
 	}
 	if (gameState === "fight"){
-		//console.log(speechesData.fight);
+		console.log(speechesData.fight);
 	}
 }
 
