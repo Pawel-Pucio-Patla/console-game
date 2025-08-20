@@ -1,0 +1,10 @@
+moveUp
+moveUp
+moveLeft
+moveLeft
+Fight
+moveLeft
+moveUp
+moveDown
+moveDown
+moveRight

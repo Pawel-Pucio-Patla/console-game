@@ -11,6 +11,7 @@ let isWin: boolean = false;
 let gameState: "play" | "fight" | "win" = "play";
 
 let commandBuffer: string[] = [];
+const availableCommands = ["moveUp", "moveDown", "moveLeft", "moveRight", "fight"];
 
 type Enemy = { x: number, y: number, state: "LIVE" | "DEAD" };
 
@@ -31,12 +32,38 @@ function resetGame(){
 	enemies.forEach(e => e.state = "LIVE");
 }
 
+const fileInput = document.querySelector<HTMLInputElement>("input[type=file]");
+
+fileInput?.addEventListener("change", async () => {
+	const file = fileInput.files?.[0];
+	if (!file) return;
+
+	if (file.type === "text/plain") {
+		const text = await file.text();
+		enqueueCommandsFromText(text);
+	} else {
+		console.warn("Cannot add this file, please use .txt");
+	}
+});
+
+function enqueueCommandsFromText(text: string) {
+	const regex = new RegExp(availableCommands.join("|").toLowerCase(), "gi");
+
+	let match: any;
+	while ((match = regex.exec(text)) !== null) {
+		const found = availableCommands.find(cmd => cmd.toLowerCase() === match[0].toLowerCase());
+		if (found) {
+			commandBuffer.push(found);
+		}
+	}
+}
+
 window.addEventListener("keydown", function (event) {
 	if (gameState === "win" && event.key === "r") {
 		resetGame();
 		return;
 	}
-	if (event.key === "p"){
+	if (event.key === "p") {
 		isPaused = !isPaused;
 		return;
 	}
@@ -53,16 +80,13 @@ window.addEventListener("keydown", function (event) {
 
 function update(){
 	const command = commandBuffer.shift();
-
-	if(command === "fight"){
+	let isPlayerOnLiveEnemy = enemies.find(e => e.x === playerX && e.y === playerY && e.state === "LIVE");
+	if (command === "fight") {
 		const enemy = enemies.find(e => e.x === playerX && e.y === playerY && e.state === "LIVE");
-		if (enemy){
-			enemy.state = "DEAD";
-			gameState = "fight";
-		}
+		if (enemy) enemy.state = "DEAD";
 	}
 
-	if(command && command !== "fight"){
+	if (command && command !== "fight") {
 		gameState = "play";
 
 		let newX = playerX;
@@ -81,7 +105,13 @@ function update(){
 		}
 	}
 
-	if (enemies.every(e => e.state === "DEAD")){
+	if (isPlayerOnLiveEnemy) {
+		gameState = "fight";
+	} else {
+		gameState = "play";
+	}
+
+	if (enemies.every(e => e.state === "DEAD")) {
 		isWin = true;
 		gameState = "win";
 		isPaused = true;
@@ -92,8 +122,8 @@ function buildMap(): string[][] {
 	return Array.from({ length: mapSize }, () => Array(mapSize).fill("⬜"));
 }
 
-function addPlayer(grid: string[][], x: number, y: number, standingOnEnemy: boolean){
-	grid[y][x] = standingOnEnemy ? "🤼" : "😎";
+function addPlayer(grid: string[][], x: number, y: number){
+	grid[y][x] = gameState === "fight" ? "🤼" : "😎";
 }
 
 function addEnemies(grid: string[][], enemies: Enemy[], playerX: number, playerY: number){
@@ -113,8 +143,7 @@ function render(){
 	let grid = buildMap();
 
 	addEnemies(grid, enemies, playerX, playerY);
-	const standingOnEnemy = enemies.some(e => e.x === playerX && e.y === playerY && e.state === "LIVE");
-	addPlayer(grid, playerX, playerY, standingOnEnemy);
+	addPlayer(grid, playerX, playerY);
 
 	let game = grid.map(row => row.join("")).join("\n");
 	console.log(game);
@@ -123,9 +152,14 @@ function render(){
 		console.log(speechesData.win);
 		console.log(speechesData.restart);
 	}
-	if (gameState === "fight"){
-		console.log(speechesData.fight);
+	if (gameState === "fight") {
+		console.log(speechesData.pressFight);
 	}
+	if (gameState === "play") {
+		console.log(speechesData.play);
+	}
+
+	console.log("Commands in Q:", commandBuffer);
 }
 
 function gameLoop(){
