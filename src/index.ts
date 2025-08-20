@@ -1,8 +1,5 @@
 //import * as speechesData from './speeches.json';
 
-let inputX: number = 0;
-let inputY: number = 0;
-
 let playerX: number = 2;
 let playerY: number = 2;
 
@@ -13,103 +10,111 @@ let isWin: boolean = false;
 
 let gameState: "play" | "fight" | "win" = "play";
 
-const enemies: {x: number, y: number}[] = [
-	{x: 0, y: 0},
-	{x: mapSize - 1, y: 0},
-	{x: 0, y: mapSize - 1},
-	{x: mapSize - 1, y: mapSize - 1}
+let commandBuffer: string[] = [];
+
+type Enemy = { x: number, y: number, state: "LIVE" | "DEAD" };
+
+let enemies: Enemy[] = [
+	{ x: 0, y: 0, state: "LIVE" },
+	{ x: mapSize - 1, y: 0, state: "LIVE" },
+	{ x: 0, y: mapSize - 1, state: "LIVE" },
+	{ x: mapSize - 1, y: mapSize - 1, state: "LIVE" }
 ];
 
-let corpse: {x: number, y:number}[] = [];
-
 function resetGame(){
-	inputX = 0;
-	inputY = 0;
 	playerX = 2;
 	playerY = 2;
 	isPaused = false;
 	isWin = false;
 	gameState = "play";
-	corpse = [];
+	commandBuffer = [];
+	enemies.forEach(e => e.state = "LIVE");
 }
 
 window.addEventListener("keydown", function (event) {
-	if (gameState === "win" && event.key.toLowerCase() === "r") {
+	if (gameState === "win" && event.key === "r") {
 		resetGame();
 		return;
 	}
-
-	if (event.key === "ArrowUp") {
-		inputY = -1;
-	} else if (event.key === "ArrowDown") {
-		inputY = 1;
-	} else if (event.key === "ArrowLeft") {
-		inputX = -1;
-	} else if (event.key === "ArrowRight") {
-		inputX = 1;
-	} else if (event.key.toLowerCase() === "p") {
+	if (event.key === "p"){
 		isPaused = !isPaused;
-		//console.log(isPaused ? speechesData.paused : speechesData.unpaused);
+		return;
 	}
-});
+	if (isPaused) return;
 
-window.addEventListener("keyup", function (event) {
-	if (event.key === "ArrowUp" || event.key === "ArrowDown") {
-		inputY = 0;
-	} else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-		inputX = 0;
+	switch (event.key){
+		case "ArrowUp": commandBuffer.push("moveUp"); break;
+		case "ArrowDown": commandBuffer.push("moveDown"); break;
+		case "ArrowLeft": commandBuffer.push("moveLeft"); break;
+		case "ArrowRight": commandBuffer.push("moveRight"); break;
+		case "f": case "F": commandBuffer.push("fight"); break;
 	}
 });
 
 function update(){
-	let newX = playerX + inputX;
-	let newY = playerY + inputY;
+	const command = commandBuffer.shift();
 
-	if (newX >= 0 && newX < mapSize){
-		playerX = newX;
-	}
-	if (newY >= 0 && newY < mapSize){
-		playerY = newY;
-	}
-
-	if (enemies.some(enemy => enemy.x === playerX && enemy.y === playerY)){
-		gameState = "fight";
-		if (!corpse.some(c => c.x === playerX && c.y === playerY)){
-			corpse.push({x: playerX, y:playerY});
-		}
-	} else {
-		if (gameState !== "win") {
-			gameState = "play";
+	if(command === "fight"){
+		const enemy = enemies.find(e => e.x === playerX && e.y === playerY && e.state === "LIVE");
+		if (enemy){
+			enemy.state = "DEAD";
+			gameState = "fight";
 		}
 	}
 
-	if(corpse.length === enemies.length){
+	if(command && command !== "fight"){
+		let newX = playerX;
+		let newY = playerY;
+
+		if (command === "moveUp") newY--;
+		if (command === "moveDown") newY++;
+		if (command === "moveRight") newX++;
+		if (command === "moveLeft") newX--;
+
+		if (newX >= 0 && newX < mapSize) {
+			playerX = newX;
+		}
+		if (newY >= 0 && newY < mapSize) {
+			playerY = newY;
+		}
+	}
+
+	if (enemies.every(e => e.state === "DEAD")){
 		isWin = true;
 		gameState = "win";
 		isPaused = true;
 	}
 }
 
-function render(playerX: number, playerY: number){
-	console.clear();
-	let game: string = "";
-	for (let y = 0; y < mapSize; y++){
-		let row: string = "";
-		for (let x = 0; x < mapSize; x++){
-			if (x === playerX && y === playerY && enemies.some(enemy => enemy.x === x && enemy.y === y)) {
-				row += "🤼";
-			} else if (x === playerX && y === playerY) {
-				row += "😎";
-			} else if (corpse.some(corpse => corpse.x === x && corpse.y === y)){
-				row += "☠️";
-			} else if (enemies.some(enemy => enemy.x === x && enemy.y === y)) {
-				row += "🤬";
-			} else {
-				row += "⬜";
-			}
+function buildMap(): string[][] {
+	return Array.from({ length: mapSize }, () => Array(mapSize).fill("⬜"));
+}
+
+function addPlayer(grid: string[][], x: number, y: number, standingOnEnemy: boolean){
+	grid[y][x] = standingOnEnemy ? "🤼" : "😎";
+}
+
+function addEnemies(grid: string[][], enemies: Enemy[], playerX: number, playerY: number){
+	for (const e of enemies){
+		if (e.state === "LIVE" && !(e.x === playerX && e.y === playerY)){
+			grid[e.y][e.x] = "🤬";
 		}
-		game += row + "\n";
+		if (e.state === "DEAD"){
+			grid[e.y][e.x] = "☠️";
+		}
 	}
+}
+
+function render(){
+	console.clear();
+
+	let grid = buildMap();
+
+	addEnemies(grid, enemies, playerX, playerY);
+	const standingOnEnemy = enemies.some(e => e.x === playerX && e.y === playerY && e.state === "LIVE");
+	addPlayer(grid, playerX, playerY, standingOnEnemy);
+
+	let game = grid.map(row => row.join("")).join("\n");
 	console.log(game);
 
 	if (isWin){
@@ -124,8 +129,8 @@ function render(playerX: number, playerY: number){
 function gameLoop(){
 	if (!isPaused) {
 		update();
+		render();
 	}
-	render(playerX, playerY);
 	setTimeout(gameLoop, 150);
 }
 
