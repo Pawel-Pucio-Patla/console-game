@@ -63,6 +63,8 @@ function update(){
 	}
 
 	if(command && command !== "fight"){
+		gameState = "play";
+
 		let newX = playerX;
 		let newY = playerY;
 

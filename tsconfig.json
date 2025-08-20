@@ -2,9 +2,9 @@
   "compilerOptions": {
     "rootDir": "./src",
     "outDir": "./dist",
-    "module": "esnext",
+    "module": "node16",
     "target": "es6",
-    "moduleResolution": "node",
+    "moduleResolution": "node16",
     "types": [],
     "lib": ["dom", "es6", "dom.iterable", "scripthost"],
     "sourceMap": true,
